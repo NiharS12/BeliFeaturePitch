@@ -70,7 +70,7 @@ describe('the visit flow over SMS', () => {
         await optIn(deps);
         const a = await handleInbound(text('Lucali - worth the wait'), deps);
         expect(a.reply).toMatch(/Found Lucali\. Draft: Lucali: "worth the wait"\. Reply YES/);
-        expect((await handleInbound(text('yes'), deps)).reply).toMatch(/Reply 1 loved it/);
+        expect((await handleInbound(text('yes'), deps)).reply).toMatch(/Reply 1 if you liked it/);
         expect((await handleInbound(text('1'), deps)).reply).toMatch(/Lucali lands at 10\.0/);
 
         await handleInbound(text("Joe's Pizza - classic", undefined, 1), deps);
@@ -108,7 +108,7 @@ describe('the visit flow over SMS', () => {
         const deps = makeDeps({ resolver: failing });
         await optIn(deps);
         const r = await handleInbound(text('Somewhere new'), deps);
-        expect(r.reply).toMatch(/busy/);
+        expect(r.reply).toMatch(/slow right now/);
         expect((await deps.sessions.get('+15551230000'))?.stage.kind).toBe('idle');
     });
 

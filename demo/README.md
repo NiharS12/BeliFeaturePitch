@@ -1,8 +1,8 @@
-# Text-in logging demo
+# Web demo
 
-The web demo from the pitch. Text a restaurant and your take, and it finds the place, drafts the entry, and ranks the visit against your others with a few this-or-that questions inside a loved / okay / not-for-me bucket.
+Text a restaurant and what you thought. The demo finds the place, drafts the entry, and ranks the visit with a few this-or-that questions after you say whether you liked it.
 
-The conversation logic lives in `../core` and is shared with the SMS server in `../server`. This folder is only the web interface.
+The conversation logic lives in `../core` and is shared with the SMS server in `../server`. This folder is just the interface.
 
 ## Run it
 
@@ -16,10 +16,9 @@ npm run build   # static site in demo/dist, works on any static host
 
 ## Files
 
-- `src/App.tsx`: the chat, draft card, bucket and comparison buttons, and the ranked list
+- `src/App.tsx`: the text thread, draft card, reply buttons and ranked list
 - `src/storage.ts`: saves the list in this browser only (guarded, because storage can be unavailable); never saves photos
-- `src/styles.css`: layout and theme
-- `public/hero.jpg`: header illustration (52 KB)
+- `src/styles.css`: styles
 - `.env.example`: optional settings. `VITE_LIVE_SEARCH=false` turns off all network calls.
 
-Beli's real scoring isn't public. The score bands here are illustrative; the ranking is modeled on Beli's compare step, not its formula.
+Beli's scoring formula isn't public, so the score ranges here are a guess. The comparison step follows how Beli's app works.

@@ -63,9 +63,9 @@ export function interpret(stage: Stage, text: string, photo: string | null = nul
 
 function parseBucket(t: string): Bucket | null {
     const s = t.toLowerCase();
-    if (s === '1' || /^(loved?( it)?|great|amazing)$/.test(s)) return 'loved';
-    if (s === '2' || /^(okay|ok|fine|it was okay|decent)$/.test(s)) return 'okay';
-    if (s === '3' || /^(not for me|bad|meh|nope|didn'?t like it)$/.test(s)) return 'not-for-me';
+    if (s === '1' || /^(i )?(liked?( it)?|loved?( it)?|great|amazing)$/.test(s)) return 'loved';
+    if (s === '2' || /^(okay|ok|fine|it was (fine|okay)|decent)$/.test(s)) return 'okay';
+    if (s === '3' || /^(not for me|bad|meh|nope|(i )?didn'?t like it)$/.test(s)) return 'not-for-me';
     return null;
 }
 
@@ -76,7 +76,7 @@ function at(state: FlowState, stage: Stage, now: number): FlowState {
 function loggedReply(log: Entry[], entry: Entry): string {
     const idx = log.indexOf(entry);
     return (
-        'Logged. ' + entry.place.name + ' lands at ' + formatScore(scoreAt(log, idx)) + ' (' + bucketLabel(entry.bucket) + '), #' +
+        'Saved. ' + entry.place.name + ' lands at ' + formatScore(scoreAt(log, idx)) + ' (' + bucketLabel(entry.bucket) + '), #' +
         (idx + 1) + ' of ' + log.length + ' on your list.'
     );
 }
@@ -86,7 +86,7 @@ export function step(state: FlowState, event: FlowEvent, ctx: StepContext): Step
     const { now } = ctx;
 
     if (event.type === 'cancel') {
-        return { state: at(state, { kind: 'idle' }, now), replies: stage.kind === 'idle' ? [] : ['Cancelled. Text the next visit whenever.'] };
+        return { state: at(state, { kind: 'idle' }, now), replies: stage.kind === 'idle' ? [] : ['Cancelled.'] };
     }
 
     switch (stage.kind) {
@@ -96,7 +96,7 @@ export function step(state: FlowState, event: FlowEvent, ctx: StepContext): Step
             if (!text) {
                 return {
                     state,
-                    replies: [event.photo ? 'Nice photo. Where was it? Send the restaurant name with it, plus your take.' : 'Text a restaurant and your take.'],
+                    replies: [event.photo ? 'Got the photo. Where was it? Send the restaurant name and what you thought.' : 'Send the restaurant name and what you thought.'],
                 };
             }
             const { query, note } = parseVisit(text);
@@ -110,18 +110,18 @@ export function step(state: FlowState, event: FlowEvent, ctx: StepContext): Step
                 if (places.length === 0) {
                     return {
                         state: at(state, { kind: 'idle' }, now),
-                        replies: ["I couldn't find that place. Try the name and neighborhood, like \"Lucali, Brooklyn - worth the wait\"."],
+                        replies: ["I couldn't find that one. Try adding the neighborhood, like \"Lucali, Brooklyn - worth the wait\"."],
                     };
                 }
                 if (places.length === 1) {
                     return { state: at(state, { kind: 'confirming', draft: stage.draft, place: places[0] }, now), replies: ['Found ' + places[0].name + '.'] };
                 }
-                return { state: at(state, { kind: 'choosing', draft: stage.draft, places }, now), replies: ['I found a few places that could be it.'] };
+                return { state: at(state, { kind: 'choosing', draft: stage.draft, places }, now), replies: ['A few places match.'] };
             }
             if (event.type === 'placesFailed') {
-                return { state: at(state, { kind: 'idle' }, now), replies: ['Place search is busy right now. Send it again in a few seconds.'] };
+                return { state: at(state, { kind: 'idle' }, now), replies: ['Place search is slow right now. Try again in a few seconds.'] };
             }
-            return { state, replies: ['Still looking up your last one. One second.'] };
+            return { state, replies: ['Still looking up the last one.'] };
         }
 
         case 'choosing': {
@@ -130,7 +130,7 @@ export function step(state: FlowState, event: FlowEvent, ctx: StepContext): Step
                 return { state: at(state, { kind: 'confirming', draft: stage.draft, place }, now), replies: [place.name + ' it is.'] };
             }
             if (event.type === 'noneOfThese') {
-                return { state: at(state, { kind: 'idle' }, now), replies: ['No problem. Send it again with more of the name or the neighborhood.'] };
+                return { state: at(state, { kind: 'idle' }, now), replies: ['OK. Send it again with the neighborhood.'] };
             }
             return { state, replies: [] };
         }
@@ -140,7 +140,7 @@ export function step(state: FlowState, event: FlowEvent, ctx: StepContext): Step
                 return { state: at(state, { kind: 'bucketing', draft: stage.draft, place: stage.place }, now), replies: [] };
             }
             if (event.type === 'discard') {
-                return { state: at(state, { kind: 'idle' }, now), replies: ['Draft discarded. Send another visit whenever.'] };
+                return { state: at(state, { kind: 'idle' }, now), replies: ['Deleted the draft.'] };
             }
             return { state, replies: [] };
         }
@@ -195,7 +195,7 @@ export function prompt(state: FlowState, channel: Channel): string | null {
                 : 'Draft is ready. Keep it?';
         }
         case 'bucketing':
-            return 'How was ' + stage.place.name + '?' + (sms ? ' Reply 1 loved it, 2 it was okay, 3 not for me.' : '');
+            return 'How was ' + stage.place.name + '?' + (sms ? ' Reply 1 if you liked it, 2 if it was fine, 3 if you didn\'t like it.' : '');
         case 'comparing': {
             const peers = peersOf(state.log, stage.entry.bucket);
             const other = peers[stage.mid];
@@ -212,7 +212,7 @@ export function prompt(state: FlowState, channel: Channel): string | null {
 export function reprompt(state: FlowState, channel: Channel): string {
     const p = prompt(state, channel);
     // Over SMS, CANCEL is a carrier opt-out keyword (it means STOP), so offer RESTART instead.
-    return p ? "Sorry, I didn't get that. " + p + (channel === 'sms' ? ' Or reply RESTART to start over.' : '') : 'Text a restaurant and your take.';
+    return p ? "Sorry, I didn't get that. " + p + (channel === 'sms' ? ' Or reply RESTART to start over.' : '') : 'Send the restaurant name and what you thought.';
 }
 
 /** Drops a half-finished conversation after `ttlMs` of silence. The log is kept. */

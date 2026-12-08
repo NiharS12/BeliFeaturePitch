@@ -1,46 +1,29 @@
-# Text a meal, Beli logs it
+# Texting a visit into Beli
 
-A pitch by Nihar Shankar
+Nihar Shankar, December 2026
 
-Beli is the best way to keep track of restaurants, but only when every visit gets logged. Here is a simple idea for closing that gap: let people text a visit in. There's a working demo to try.
+Logging a visit in Beli means opening the app, finding the place and ranking it. At a table with friends that's easy to put off, and "later" often turns into never. I built a small prototype that lets you text the visit in instead.
 
-## The problem
+Demo: https://nihars12.github.io/BeliFeaturePitch/
 
-Beli's recommendations are only as good as the visits behind them. Logging a visit means opening the app, finding the place, and ranking it, and at a table with friends that step is easy to skip.
+## What it does
 
-**Every missed visit is data Beli never gets, and a list that goes stale gets opened less.**
+You send something like "Lucali, Brooklyn - worth the wait", with a photo if you have one. It finds the place and shows you a draft, and you reply to save it. Then it asks how you felt (I liked it, it was fine, I didn't like it) and one or two this-or-that questions to place the visit on your list. That's the same comparison step the app uses.
 
-## The idea
+The ranking doesn't have to happen at the table. In a real version it could come later, as a text or a push notification.
 
-1. **Text-in logging.** Send Beli a text with the restaurant, a photo, and a quick take. Beli matches the place, drafts the entry, and you confirm with a reply. The ranking comparison arrives later as a short prompt you can answer in seconds.
-2. **Later, if it proves out: an official integration.** A permissioned way for approved apps and assistants to add entries on a user's behalf, on Beli's terms.
+## Why it could help Beli
 
-## How texting in would work
+More logged visits means more accurate lists and better recommendations. Each texted visit is also a reason to open the app to confirm or rank it, which helps keep streaks going, the habit Weekly Streak Restore is built on.
 
-1. Text the restaurant name, a photo, and a sentence about the meal.
-2. Beli matches the place and drafts the entry with your note and photos.
-3. Reply to confirm, or fix anything with a tap.
-4. Later, a short prompt asks the one or two comparisons that place the visit in your ranking.
+It also fits what Beli's CEO has said she wants: people spending less time in the app and more time eating out ([BU School of Hospitality, April 2026](https://www.bu.edu/hospitality/2026/04/15/expedite-beli-ceo-highlights-data-driven-dining-at-hospitality-leadership-summit/)).
 
-## Why it helps Beli
+## Beyond SMS
 
-- More visits logged means fresher rankings and better recommendations for everyone on the platform.
-- A reply-based flow creates a natural re-engagement loop between visits, straight from the messages people already send.
-- Text-in starts the log and the app finishes it: confirmations and ranking prompts pull people back into the app, feeding the streak habit Beli already monetizes with Weekly Streak Restore.
-- It fits where Beli is already headed: the goal is more time eating out and less time in the app, and a quick text at the table does exactly that.
-- Texting meets people at the table, where the meal actually happens. No new habit to build.
+SMS is only the first channel. The flow talks to a messaging layer, so WhatsApp, RCS or Apple Messages for Business could sit behind it later without changing the logic. If Beli ever wanted a partner API, the consent, rate-limit and audit pieces would carry over. I'd treat both as later questions.
 
-## Scaling it
+## What I'm asking for
 
-- **Channel-agnostic by design:** the text-in flow talks to a messaging interface, not to Twilio. SMS is the first transport; WhatsApp, RCS, and Apple Messages for Business plug in behind the same interface, so no single vendor owns the channel.
-- **A path off Twilio:** once volume justifies it, the same interface can run on direct carrier connections or a bring-your-own telephony provider, turning per-message fees into negotiated rates without touching the product logic.
-- **Enterprise-grade integration:** tiered partner access, per-partner rate limits, audit logs, and data processing agreements make an official API, if Beli wants one later, something platforms and restaurant-tech vendors can build on under contract.
-- **Built for spikes:** ranking prompts and confirmations ride queues, so a viral weekend backs up instead of dropping, and partners get delivery SLAs rather than best effort.
+Fifteen minutes over coffee to show you the demo and hear how your team thinks about logging. I'd also like to learn more about the team and where I might be useful.
 
-## The ask
-
-Fifteen minutes over coffee to walk through the idea and a working demo of the text-in flow. I'm also interested in the team, and I'd love to talk about where I could help.
-
-A working demo and a full product spec are available to go with this page.
-
-Nihar Shankar, December 2026.
+The spec and code are at https://github.com/NiharS12/BeliFeaturePitch.

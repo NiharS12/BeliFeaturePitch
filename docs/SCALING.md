@@ -1,14 +1,14 @@
 # Scaling plan
 
-The demo runs as one process with in-memory storage, which is enough for a pitch. This page covers what changes for real traffic. The design keeps those changes small.
+The demo runs as one process with in-memory storage, which is fine for a pitch. Here's what would change for real traffic.
 
 ## What already scales
 
-- **One flow, two channels.** `core/` is a pure function: `step(state, event)` returns the new state, the replies and any side effect. It does no input or output itself, so it runs the same way in a browser, a webhook or a background worker, and it's easy to test.
-- **Storage behind interfaces.** Every piece of state goes through `KeyValueStore` (`server/src/stores.ts`). To swap storage, implement `get`, `set` and `delete`. Nothing else changes.
-- **Stateless webhook.** Any number of server instances can sit behind a load balancer once the stores are shared.
-- **Retries are safe.** Twilio retries are deduplicated by `MessageSid`, so a retry never creates a second entry.
-- **Cost and abuse caps.** Each number is rate-limited, nothing is sent while the flag is off, and the consent prompt goes out at most once a day per number.
+The conversation logic in `core/` is a pure function: `step(state, event)` returns the new state, the replies and any side effect, and does no input or output itself. It runs the same way in a browser, a webhook or a background worker, which also makes it easy to test.
+
+All server state goes through a small `KeyValueStore` interface (`server/src/stores.ts`). Swapping storage means implementing `get`, `set` and `delete`; nothing else changes. Once the stores are shared, you can run as many webhook instances as you like behind a load balancer.
+
+Twilio sometimes retries a webhook, and repeats are dropped by `MessageSid`, so a retry can't create a second entry. Each number is rate-limited, nothing is sent while the flag is off, and the consent prompt goes out at most once a day per number.
 
 ## Production swaps
 
