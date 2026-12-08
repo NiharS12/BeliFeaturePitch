@@ -1,0 +1,26 @@
+{
+  "name": "beli-text-in-demo",
+  "private": true,
+  "type": "module",
+  "description": "Text-in logging concept demo for Beli. Independent work, not affiliated with Beli.",
+  "workspaces": [
+    "core",
+    "demo",
+    "server"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "npm run dev -w demo",
+    "build": "npm run build -w demo",
+    "sms": "npm run start -w server",
+    "test": "vitest run",
+    "typecheck": "tsc -p core && tsc -p demo && tsc -p server",
+    "check": "npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
