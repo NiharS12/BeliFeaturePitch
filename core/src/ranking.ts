@@ -1,9 +1,9 @@
 import type { Bucket, Entry } from './types';
 
 export const BUCKETS: { value: Bucket; label: string }[] = [
-    { value: 'loved', label: 'Loved it' },
-    { value: 'okay', label: 'It was okay' },
-    { value: 'not-for-me', label: 'Not for me' },
+    { value: 'loved', label: 'I liked it' },
+    { value: 'okay', label: 'It was fine' },
+    { value: 'not-for-me', label: "I didn't like it" },
 ];
 
 /**

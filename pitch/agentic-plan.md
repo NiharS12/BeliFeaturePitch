@@ -1,64 +1,48 @@
-# An agentic Beli, not an API wrapper
+# Where the demo could go next
 
-A design plan by Nihar Shankar
+Nihar Shankar, December 2026
 
-The text-in demo today runs on rules. This plan lays out how it becomes genuinely agentic: a system whose intelligence lives in models and state that Beli owns, where an LLM, if used at all, is a replaceable component and never the product.
+Today the demo runs on plain rules: a state machine decides what to ask next, and binary search places each visit. That's on purpose. This note covers how it could get smarter without becoming a thin layer over someone else's language model. Most of the intelligence should live in models and data Beli owns. A language model can help read messy texts, but it should be easy to swap out or switch off.
 
-## The principle
+## How each text is handled
 
-**If you can swap the LLM out and the product still works, it is not a wrapper.**
+1. Read the message: Turn the text into a place guess, dishes, a rough sentiment and any photo. Rules and a small trained parser do most of this. A language model is an optional fallback for messages they can't parse.
+2. Decide the next step: A fixed policy looks at where the conversation is (draft waiting, comparison waiting, nothing pending) and picks the next message. The demo's `core/` package already works this way, and it's fully tested.
+3. Act through tools: Place search, the visit log, the ranking model and the message senders are ordinary functions with defined inputs. Nothing talks to Beli or a carrier directly.
+4. Remember: Each user's log, conversation state, pending comparisons and delivery receipts live in Postgres.
 
-Three pieces carry the intelligence: a learned taste model per user, an active-learning engine that chooses which comparison to ask, and explicit agent state with a deterministic policy. An LLM may help parse messy free text, but it sits behind an interface and the system degrades gracefully to templates without it.
+## A taste model
 
-## The agent loop
+Every comparison a user answers is training data. A per-user Bradley-Terry or Elo model over places gives a ranking the system can query instantly. Over time it can add place features (cuisine, price, neighborhood, how recently someone went) and features from the notes people text in. New users would start from city-level averages and get more personal with each comparison.
 
-1. **Perceive.** An inbound text becomes a structured intent: place guess, dishes, sentiment, photo. Rules and a small fine-tuned parser do this; an LLM is only an optional fallback behind an interface, never the front door.
-2. **Decide.** A deterministic policy over explicit state (draft pending, comparison pending, idle) picks the next action. The driver is a testable state machine, not free-form generation.
-3. **Act through tools.** Place resolution, the visit log, the taste model, the comparison scheduler, and the channel senders are plain functions with schemas. The agent never touches Beli or the carriers directly.
-4. **Remember.** Per-user memory in Postgres: the log, taste-model version, conversation state, pending comparisons, delivery receipts. Memory is what makes reply two feel smarter than reply one.
+That model would sit in Beli's database and improve with use, which is the part worth owning.
 
-## A taste model Beli owns
+## Asking better questions
 
-- Start with what Beli already collects: every pairwise ranking comparison is training data. A per-user Bradley-Terry/Elo model over places gives a latent ranking the agent can query in milliseconds.
-- Grow it with place embeddings: cuisine, price, neighborhood, recency, plus features from the notes people text in. New users cold-start from city-level priors and personalize with every comparison.
-- This model is the asset. It lives in Beli's own database, improves per user and per city, and no model-vendor API can hand it to you.
+Binary search asks a fixed sequence of comparisons. With a preference model, the system can instead ask whichever comparison it's least sure about, which usually means fewer questions. The user sees the same thing: one short prompt, one tap. Before shipping, it can be checked against binary search by replaying past comparisons.
 
-## Active learning, not binary search
+## Testing before it ships
 
-- Binary search asks a fixed sequence of comparisons. An agentic system asks the comparison with the highest information gain under the current preference posterior, so it usually needs fewer questions and picks the ones that actually discriminate.
-- Same user-facing flow: one short prompt, one tap. The intelligence is in which comparison gets asked, and it is measurable against binary search in offline replay before it ever ships.
-
-## Evals before it ships
-
-- Parse accuracy on a golden set of real-style text-in messages, tracked per release.
-- Held-out accuracy of the taste model: given a user's past comparisons, how often does it predict the winner of a withheld one.
-- Offline replay: rerun logged comparisons through new policies and models before they ship.
-- A/B against plain binary search on questions asked and placement regret.
-- Guardrail evals: prompt injection in inbound texts, PII leakage, off-topic handling, and refusal behavior.
+- Parse accuracy on a fixed set of realistic text-ins, tracked every release.
+- How often the taste model predicts the winner of a comparison it hasn't seen.
+- Replays of logged comparisons through any new model or policy.
+- An A/B test against binary search on questions asked and how far off placements end up.
+- Safety checks: instructions hidden in incoming texts, leaks of personal data, off-topic messages.
 
 ## Guardrails
 
-- Deterministic validators on every tool input and output; the LLM, when present, can propose but never directly act.
-- A tool allowlist; nothing reaches Beli or a carrier except through the senders, and nothing writes without a confirmed draft.
-- Prompt-injection screening on inbound text, PII minimization, rate limits, quiet hours, and a full audit log per user.
+Every tool checks its inputs and outputs. If a language model is used, it can suggest an action but can't take one. Only the senders can reach Beli or a carrier, and nothing is written without a confirmed draft. Incoming texts are screened, personal data is kept to a minimum, and every user's actions are logged.
 
-## Build plan
+## Build order
 
-1. Agent core: state machine, tool layer, and memory schema. No LLM anywhere; rules-only parsing. This alone makes the demo non-scripted.
-2. Taste model v1: Elo over comparison history, evaluated by offline replay.
-3. Active-learning comparison selection, A/B-tested against binary search.
-4. Parser upgrade: fine-tune a small model on logged parses to remove the last optional LLM dependency.
-5. Ship behind the existing feature flag with eval dashboards and guardrail monitors.
-
-## Built on Beli's stack
-
-- Django endpoints expose the tools; Postgres holds memory and the taste model; Pub/Sub and Cloud Tasks run async comparison prompts, exactly the pattern in the product spec.
-- Everything ships behind the feature flag from the spec, off by default, so Beli can dogfood it internally first.
+1. Conversation core, tools and memory, with no language model. The demo has most of the first part.
+2. Taste model v1: Elo over past comparisons, checked by replay.
+3. Smarter question choice, A/B tested against binary search.
+4. A small trained parser to replace the optional language-model fallback.
+5. Ship behind a feature flag, off by default, so Beli can try it internally first.
 
 ## Open questions
 
-- How many comparisons does a user tolerate per visit before the active-learning savings matter?
-- Does the taste model feed only text-in, or does Beli want one preference model shared with the app?
-- What is the floor for parse confidence before the agent asks a clarifying question instead of guessing?
-
-Nihar Shankar, December 2026.
+- How many comparisons will people answer per visit before the savings stop mattering?
+- Should the taste model serve only text-in, or one model shared with the app?
+- How confident should the parser be before it asks a clarifying question instead of guessing?

@@ -4,16 +4,15 @@ import {
     ChainResolver,
     NominatimResolver,
     SampleResolver,
-    bucketLabel,
     formatScore,
     initialState,
     interpret,
-    maxComparisons,
     peersOf,
     prompt,
     reprompt,
     scoreAt,
     step,
+    type Entry,
     type FlowEvent,
     type FlowState,
     type PlaceResolver,
@@ -21,8 +20,9 @@ import {
 import { loadLog, saveLog } from './storage';
 
 type Msg = { id: number; from: 'you' | 'bot'; text: string; photo?: string };
+type Chip = { label: string; event: FlowEvent };
 
-const EXAMPLES = ['Lucali, Brooklyn - worth the wait', "Joe's Pizza - the classic slice", "Katz's - pastrami was enormous"];
+const EXAMPLES = ['Lucali, Brooklyn - worth the wait', "Joe's Pizza - classic slice", "Katz's - the pastrami"];
 const LIVE_SEARCH = import.meta.env.VITE_LIVE_SEARCH !== 'false';
 const REPO = 'https://github.com/NiharS12/BeliFeaturePitch';
 
@@ -33,6 +33,29 @@ function newId(): string {
 let msgSeq = 0;
 const msg = (from: Msg['from'], text: string, photo?: string): Msg => ({ id: ++msgSeq, from, text, photo });
 
+function scoreTone(score: number): string {
+    if (score >= 6.8) return 'good';
+    if (score >= 3.4) return 'mid';
+    return 'low';
+}
+
+function CameraIcon() {
+    return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" />
+            <circle cx="12" cy="13" r="3.5" />
+        </svg>
+    );
+}
+
+function SendIcon() {
+    return (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" />
+        </svg>
+    );
+}
+
 export function App() {
     const resolver: PlaceResolver = useMemo(() => {
         const sample = new SampleResolver();
@@ -42,17 +65,16 @@ export function App() {
 
     const [flow, setFlow] = useState<FlowState>(() => ({ ...initialState(), log: loadLog() }));
     const flowRef = useRef(flow);
-    const [msgs, setMsgs] = useState<Msg[]>(() => [
-        msg('bot', "Text me a restaurant and your take, like you'd text a friend. Add a photo if you want. I'll find the place, draft the entry, and help you rank it."),
-    ]);
+    const [msgs, setMsgs] = useState<Msg[]>(() => [msg('bot', 'Send me where you ate and what you thought. Add a photo if you like.')]);
     const [input, setInput] = useState('');
     const [photo, setPhoto] = useState<string | null>(null);
     const [storageOk, setStorageOk] = useState(true);
+    const [highlight, setHighlight] = useState<string | null>(null);
     const fileRef = useRef<HTMLInputElement>(null);
-    const scrollRef = useRef<HTMLDivElement>(null);
+    const threadRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
-        scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
+        threadRef.current?.scrollTo({ top: threadRef.current.scrollHeight });
     }, [msgs, flow.stage]);
 
     function say(...m: Msg[]) {
@@ -64,7 +86,11 @@ export function App() {
         const r = step(flowRef.current, event, { now: Date.now(), newId });
         flowRef.current = r.state;
         setFlow(r.state);
-        if (r.state.log !== prevLog) setStorageOk(saveLog(r.state.log));
+        if (r.state.log !== prevLog) {
+            setStorageOk(saveLog(r.state.log));
+            const added = r.state.log.find((e) => !prevLog.includes(e));
+            if (added) setHighlight(added.id);
+        }
         if (r.replies.length) say(...r.replies.map((t) => msg('bot', t)));
         if (r.effect?.type === 'resolvePlaces') {
             resolver
@@ -77,7 +103,7 @@ export function App() {
     function send(text: string) {
         const t = text.trim();
         if (!t && !photo) return;
-        say(msg('you', t || '(photo)', photo ?? undefined));
+        say(msg('you', t, photo ?? undefined));
         setInput('');
         const event = interpret(flowRef.current.stage, t, photo);
         setPhoto(null);
@@ -85,9 +111,9 @@ export function App() {
         else dispatch(event);
     }
 
-    function tap(label: string, event: FlowEvent) {
-        say(msg('you', label));
-        dispatch(event);
+    function tap(chip: Chip) {
+        say(msg('you', chip.label));
+        dispatch(chip.event);
     }
 
     function onPhoto(e: React.ChangeEvent<HTMLInputElement>) {
@@ -108,115 +134,99 @@ export function App() {
         img.src = url;
     }
 
-    function resetLog() {
-        if (!window.confirm('Clear your demo list?')) return;
+    function clearList() {
         const next = { ...flowRef.current, log: [], stage: { kind: 'idle' as const } };
         flowRef.current = next;
         setFlow(next);
         setStorageOk(saveLog([]));
-        say(msg('bot', 'List cleared. Fresh start.'));
+        setHighlight(null);
     }
 
     const { stage, log } = flow;
-    const question = prompt(flow, 'web');
-    const comparePeer = stage.kind === 'comparing' ? peersOf(log, stage.entry.bucket)[stage.mid] : null;
+    const question = stage.kind === 'idle' || stage.kind === 'resolving' || stage.kind === 'confirming' ? null : prompt(flow, 'web');
+
+    let chips: Chip[] = [];
+    if (stage.kind === 'idle') chips = EXAMPLES.map((ex) => ({ label: ex, event: { type: 'message', text: ex } as FlowEvent }));
+    if (stage.kind === 'choosing')
+        chips = [
+            ...stage.places.map((p, i) => ({ label: p.name + (p.area ? ', ' + p.area.split(',')[0] : ''), event: { type: 'choosePlace', index: i } as FlowEvent })),
+            { label: 'None of these', event: { type: 'noneOfThese' } },
+        ];
+    if (stage.kind === 'confirming')
+        chips = [
+            { label: 'Save it', event: { type: 'confirm' } },
+            { label: 'Delete', event: { type: 'discard' } },
+        ];
+    if (stage.kind === 'bucketing') chips = BUCKETS.map((b) => ({ label: b.label, event: { type: 'bucket', bucket: b.value } as FlowEvent }));
+    if (stage.kind === 'comparing') {
+        const other = peersOf(log, stage.entry.bucket)[stage.mid];
+        chips = [
+            { label: stage.entry.place.name, event: { type: 'compare', newIsBetter: true } },
+            { label: other.place.name, event: { type: 'compare', newIsBetter: false } },
+        ];
+    }
 
     return (
         <div className="page">
-            <header className="hero">
-                <div className="hero-text">
-                    <p className="eyebrow">Concept demo</p>
-                    <h1>Log a restaurant visit by text. Rank it in a few taps.</h1>
-                    <p className="lede">
-                        Most visits never get logged because the moment passes. Here you text the place and your take, the way you'd text a
-                        friend. It finds the restaurant, drafts the entry, then asks a couple of this-or-that questions to place it on your list.
-                    </p>
-                    <p className="fine">Independent concept by Nihar Shankar. Not affiliated with or endorsed by Beli. Nothing here touches a real account.</p>
-                </div>
-                <img className="hero-img" src="./hero.jpg" alt="A text conversation turning into a ranked restaurant list" width={600} height={400} />
+            <header className="intro">
+                <h1>Logging a Beli visit by text</h1>
+                <p>
+                    A working concept by Nihar Shankar. Text the place and what you thought, the way you'd text a friend after dinner. It finds the
+                    restaurant, drafts the entry, and asks a comparison or two to rank it. Try it below; nothing here touches a real Beli account.
+                </p>
             </header>
 
-            <main className="grid">
-                <section className="phone" aria-label="Demo conversation">
-                    <div className="phone-top">Text-in</div>
-                    <div className="chat" ref={scrollRef} aria-live="polite">
+            <main className="screens">
+                <section className="screen sms" aria-label="Text conversation">
+                    <div className="sms-bar">
+                        <div className="contact-dot" aria-hidden="true" />
+                        <div>
+                            <div className="contact">Text-in (demo)</div>
+                            <div className="sub">Text Message · SMS</div>
+                        </div>
+                    </div>
+
+                    <div className="thread" ref={threadRef} aria-live="polite">
                         {msgs.map((m) => (
                             <div key={m.id} className={'bubble ' + m.from}>
-                                {m.photo && <img className="thumb" src={m.photo} alt="Attached visit photo" />}
+                                {m.photo && <img className="photo" src={m.photo} alt="Photo sent with the visit" />}
                                 {m.text}
                             </div>
                         ))}
 
-                        {question && (
-                            <div className="panel">
-                                <div className="panel-q">{question}</div>
-
-                                {stage.kind === 'resolving' && <div className="dots" aria-label="Searching" />}
-
-                                {stage.kind === 'choosing' && (
-                                    <div className="actions col">
-                                        {stage.places.map((p, i) => (
-                                            <button key={p.id} className="btn secondary" onClick={() => tap(p.name, { type: 'choosePlace', index: i })}>
-                                                <strong>{p.name}</strong>
-                                                {p.area && <span className="muted"> {p.area}</span>}
-                                            </button>
-                                        ))}
-                                        <button className="btn ghost" onClick={() => tap('None of these', { type: 'noneOfThese' })}>None of these</button>
-                                    </div>
-                                )}
-
-                                {stage.kind === 'confirming' && (
-                                    <>
-                                        <div className="draft">
-                                            {stage.draft.photo && <img className="thumb" src={stage.draft.photo} alt="Attached visit photo" />}
-                                            <div>
-                                                <strong>{stage.place.name}</strong>
-                                                <div className="muted">{stage.place.area}</div>
-                                                {stage.draft.note && <div className="note">"{stage.draft.note}"</div>}
-                                                <div className="muted small">{new Date().toLocaleString()}</div>
-                                            </div>
-                                        </div>
-                                        <div className="actions">
-                                            <button className="btn primary" onClick={() => tap('Keep it', { type: 'confirm' })}>Keep it</button>
-                                            <button className="btn ghost" onClick={() => tap('Discard', { type: 'discard' })}>Discard</button>
-                                        </div>
-                                    </>
-                                )}
-
-                                {stage.kind === 'bucketing' && (
-                                    <div className="actions">
-                                        {BUCKETS.map((b) => (
-                                            <button key={b.value} className={'btn secondary bucket-' + b.value} onClick={() => tap(b.label, { type: 'bucket', bucket: b.value })}>
-                                                {b.label}
-                                            </button>
-                                        ))}
-                                    </div>
-                                )}
-
-                                {stage.kind === 'comparing' && comparePeer && (
-                                    <div className="actions">
-                                        <button className="btn secondary" onClick={() => tap(stage.entry.place.name, { type: 'compare', newIsBetter: true })}>
-                                            {stage.entry.place.name}
-                                        </button>
-                                        <button className="btn secondary" onClick={() => tap(comparePeer.place.name, { type: 'compare', newIsBetter: false })}>
-                                            {comparePeer.place.name}
-                                        </button>
-                                    </div>
-                                )}
+                        {stage.kind === 'resolving' && (
+                            <div className="bubble bot typing" aria-label="Looking up the place">
+                                <span />
+                                <span />
+                                <span />
                             </div>
                         )}
 
-                        {stage.kind === 'idle' && (
-                            <div className="examples">
-                                <span className="muted small">Try one:</span>
-                                {EXAMPLES.map((ex) => (
-                                    <button key={ex} className="chip" onClick={() => send(ex)}>
-                                        {ex}
-                                    </button>
-                                ))}
+                        {stage.kind === 'confirming' && (
+                            <div className="draft">
+                                {stage.draft.photo && <img className="draft-photo" src={stage.draft.photo} alt="" />}
+                                <div className="draft-body">
+                                    <div className="draft-label">Draft</div>
+                                    <div className="draft-name">{stage.place.name}</div>
+                                    {stage.place.area && <div className="muted">{stage.place.area}</div>}
+                                    {stage.draft.note && <div className="draft-note">{stage.draft.note}</div>}
+                                </div>
                             </div>
                         )}
+
+                        {question && <div className="bubble bot">{question}</div>}
                     </div>
+
+                    {chips.length > 0 && (
+                        <div className={'chips' + (stage.kind === 'idle' ? ' suggestions' : '')}>
+                            {stage.kind === 'idle' && <span className="chips-label">Try</span>}
+                            {chips.map((c) => (
+                                <button key={c.label} className="chip" onClick={() => (stage.kind === 'idle' ? send(c.label) : tap(c))}>
+                                    {c.label}
+                                </button>
+                            ))}
+                        </div>
+                    )}
 
                     <form
                         className="composer"
@@ -226,97 +236,84 @@ export function App() {
                         }}
                     >
                         <input ref={fileRef} type="file" accept="image/*" hidden onChange={onPhoto} />
-                        <button type="button" className={'icon-btn' + (photo ? ' on' : '')} onClick={() => fileRef.current?.click()} aria-label={photo ? 'Photo attached' : 'Attach a photo'}>
-                            {photo ? '✓' : '+'}
+                        <button type="button" className={'icon' + (photo ? ' on' : '')} onClick={() => fileRef.current?.click()} aria-label={photo ? 'Photo attached' : 'Add a photo'}>
+                            <CameraIcon />
                         </button>
-                        <input
-                            className="text"
-                            value={input}
-                            maxLength={320}
-                            placeholder={stage.kind === 'idle' ? 'Lucali, Brooklyn - worth the wait' : 'Or type your answer'}
-                            onChange={(e) => setInput(e.target.value)}
-                            aria-label="Message"
-                        />
-                        <button type="submit" className="btn primary" disabled={!input.trim() && !photo}>
-                            Send
+                        <div className="field">
+                            {photo && <img className="pending" src={photo} alt="Photo to send" />}
+                            <input
+                                value={input}
+                                maxLength={320}
+                                placeholder="Text Message"
+                                onChange={(e) => setInput(e.target.value)}
+                                aria-label="Message"
+                            />
+                        </div>
+                        <button type="submit" className="send" disabled={!input.trim() && !photo} aria-label="Send">
+                            <SendIcon />
                         </button>
                     </form>
                 </section>
 
-                <section className="list" aria-label="Your demo list">
-                    <div className="list-head">
-                        <h2>Your list</h2>
-                        <span className="muted small">{log.length === 1 ? '1 place' : log.length + ' places'}</span>
+                <section className="screen list" aria-label="Your ranked list">
+                    <div className="list-bar">
+                        <h2>Been</h2>
+                        <span className="muted">{log.length === 1 ? '1 place' : log.length + ' places'}</span>
                     </div>
+
                     {log.length === 0 ? (
-                        <p className="muted">Nothing yet. Send a visit and it lands here, ranked.</p>
+                        <p className="empty">Places you text in show up here, ranked.</p>
                     ) : (
                         <ol className="rows">
-                            {log.map((e, i) => (
-                                <li key={e.id} className="row">
-                                    <span className="rank">{i + 1}</span>
-                                    <span className="main">
-                                        <strong>{e.place.name}</strong>
-                                        <span className="muted small">
-                                            {[e.note, bucketLabel(e.bucket), e.hasPhoto ? 'photo' : ''].filter(Boolean).join(' · ')}
+                            {log.map((e: Entry, i) => {
+                                const score = scoreAt(log, i);
+                                return (
+                                    <li key={e.id} className={'row' + (e.id === highlight ? ' new' : '')}>
+                                        <span className="rank">{i + 1}</span>
+                                        <span className="info">
+                                            <span className="name">{e.place.name}</span>
+                                            {e.place.area && <span className="muted">{e.place.area}</span>}
+                                            {e.note && <span className="note">{e.note}</span>}
                                         </span>
-                                    </span>
-                                    <span className={'score b-' + e.bucket}>{formatScore(scoreAt(log, i))}</span>
-                                </li>
-                            ))}
+                                        <span className={'score ' + scoreTone(score)}>{formatScore(score)}</span>
+                                    </li>
+                                );
+                            })}
                         </ol>
                     )}
-                    {log.length > 0 && (
-                        <button className="btn ghost small" onClick={resetLog}>
-                            Clear the demo list
-                        </button>
-                    )}
-                    <p className="muted small">
-                        {storageOk ? 'Saved in this browser only. Photos are never saved.' : "This browser won't save the list, so it lasts until you close the page."}
-                    </p>
-                    <p className="muted small">
-                        Placing a visit takes at most {maxComparisons(Math.max(log.length, 1))} {maxComparisons(Math.max(log.length, 1)) === 1 ? 'question' : 'questions'} at this list size, and only
-                        about {maxComparisons(1000)} with 1,000 places.
-                    </p>
+
+                    <div className="list-foot">
+                        <span className="muted">{storageOk ? 'Saved in this browser only.' : 'Not saved; clears when you close the page.'}</span>
+                        {log.length > 0 && (
+                            <button className="link" onClick={clearList}>
+                                Clear list
+                            </button>
+                        )}
+                    </div>
                 </section>
             </main>
 
-            <section className="notes">
-                <div className="card">
-                    <h3>What's real here</h3>
-                    <ul>
-                        <li>Place lookup: a small built-in list of well-known spots first, then live OpenStreetMap search (rate-limited and cached). In production this would be Beli's own place database.</li>
-                        <li>Ranking: pick a bucket, then answer this-or-that questions. A binary search places the visit in a handful of questions, even on a long list.</li>
-                        <li>Scores stay inside each bucket's band, so a "loved" place always beats an "okay" one. The bands are illustrative, not Beli's formula.</li>
-                        <li>The same conversation code runs the SMS version, so the two can't drift apart.</li>
-                    </ul>
-                </div>
-                <div className="card">
-                    <h3>Why it brings people back to the app</h3>
-                    <p>
-                        The text is the start of the log, not the whole of it. A quick text saves the visit before it's forgotten. The comparison
-                        step, photos, friends and the list itself still live in the app, so every text is a reason to open it, not a reason to skip it.
-                        It also keeps streaks alive, the habit Beli already sells Weekly Streak Restore for.
-                    </p>
-                </div>
-                <div className="card">
-                    <h3>Real texting, switched off</h3>
-                    <p>
-                        A Twilio webhook runs this same flow over SMS. It stays off until a number passes US carrier registration (A2P 10DLC). It
-                        asks for consent first, honors STOP, HELP and DELETE, checks that every request really comes from Twilio, and stores only
-                        the phone number and the entries a user creates.{' '}
-                        <a href={REPO + '/tree/main/server'}>See the server code</a>.
-                    </p>
-                </div>
+            <section className="how">
+                <h2>How it works</h2>
+                <p>
+                    The place lookup checks a short built-in list first, then OpenStreetMap. Beli would use its own place data. Ranking works the way
+                    Beli's does: pick how you felt, then answer this-or-that questions until the visit finds its spot. Even with 1,000 places that's
+                    about ten questions. The scores here are my approximation; Beli's formula isn't public.
+                </p>
+                <p>
+                    The same conversation code also runs a real SMS version, switched off until the number is registered with carriers. The{' '}
+                    <a href={REPO}>code</a>, <a href={REPO + '/blob/main/pitch/one-pager.md'}>one-pager</a> and{' '}
+                    <a href={REPO + '/blob/main/pitch/spec.md'}>spec</a> are on GitHub.
+                </p>
             </section>
 
-            <footer className="foot muted small">
+            <footer className="foot">
+                Independent concept, not affiliated with or endorsed by Beli.
                 {LIVE_SEARCH && (
                     <>
-                        Place data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.{' '}
+                        {' '}Place data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.
                     </>
                 )}
-                <a href={REPO}>Source on GitHub</a>.
             </footer>
         </div>
     );

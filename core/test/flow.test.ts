@@ -48,7 +48,7 @@ describe('step', () => {
         expect(state.log).toHaveLength(1);
         expect(state.log[0].note).toBe('note');
         expect(state.stage.kind).toBe('idle');
-        expect(replies.at(-1)).toMatch(/Lucali lands at 10\.0 \(Loved it\), #1 of 1/);
+        expect(replies.at(-1)).toMatch(/Saved\. Lucali lands at 10\.0 \(I liked it\), #1 of 1/);
     });
 
     it('ranks a second loved visit with one comparison', () => {

@@ -38,7 +38,7 @@ export type Stage =
 
 export interface FlowState {
     stage: Stage;
-    /** Entries in ranked order: all "loved", then "okay", then "not for me", best first within each. */
+    /** Entries in ranked order: liked, then fine, then didn't like, best first within each. */
     log: Entry[];
     /** Last time the stage changed (ms). Used to expire half-finished conversations. */
     updatedAt: number;
