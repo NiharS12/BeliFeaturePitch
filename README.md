@@ -4,6 +4,8 @@ A concept I built for Beli, December 2026: text a restaurant and what you though
 
 Live demo: https://nihars12.github.io/BeliFeaturePitch/
 
+![The demo: a text thread on the left and the ranked list on the right](docs/img/demo.png)
+
 ## What's here
 
 | Folder | What it is |

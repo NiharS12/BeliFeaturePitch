@@ -22,8 +22,18 @@ a { color: inherit; text-underline-offset: 2px; }
 h1, h2 { margin: 0; }
 button { font: inherit; }
 
-.page { max-width: 920px; margin: 0 auto; padding: 40px 20px 56px; }
+.page { max-width: 920px; margin: 0 auto; padding: 0 20px 48px; }
 
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: baseline; gap: 8px; }
+.mark { align-self: center; width: 26px; height: 26px; border-radius: 8px; background: var(--sms); color: #fff; display: grid; place-items: center; }
+.brand-name { font-weight: 700; font-size: 16px; letter-spacing: -0.01em; }
+.brand-sub { font-size: 13px; color: var(--ink-2); }
+.nav-links { display: flex; gap: 16px; font-size: 14px; }
+.nav-links a { color: var(--ink-2); text-decoration: none; }
+.nav-links a:hover { color: var(--ink); }
+
+.intro { padding-top: 32px; }
 .intro h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
 .intro p { margin: 8px 0 0; max-width: 640px; color: #3d3d3d; font-size: 15px; }
 
@@ -33,7 +43,7 @@ button { font: inherit; }
 /* SMS thread */
 .sms { display: flex; flex-direction: column; height: 600px; }
 .sms-bar { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: #fafafa; }
-.contact-dot { width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(#a8a8ad, #8e8e93); flex: none; }
+.contact-dot { width: 32px; height: 32px; border-radius: 50%; background: #c7c7cc; flex: none; }
 .contact { font-weight: 600; font-size: 14px; }
 .sub { font-size: 12px; color: var(--ink-2); }
 
@@ -95,16 +105,19 @@ button { font: inherit; }
 
 .muted { color: var(--ink-2); }
 
-.how { margin-top: 36px; max-width: 640px; font-size: 15px; color: #3d3d3d; }
-.how h2 { font-size: 16px; color: var(--ink); margin-bottom: 6px; }
-.how p { margin: 0 0 10px; }
+.notes { margin-top: 20px; }
+.notes .list-bar h2 { font-size: 18px; }
+.notes .row { grid-template-columns: 22px 1fr; align-items: start; }
+.notes .note { font-size: 14px; color: #3d3d3d; }
 
-.foot { margin-top: 28px; font-size: 13px; color: var(--ink-2); }
+.foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px 16px; margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink-2); }
 
 button:focus-visible, .field:focus-within { outline: 2px solid #0a84ff; outline-offset: 2px; }
 
 @media (max-width: 760px) {
-    .page { padding: 24px 14px 40px; }
+    .page { padding: 0 14px 40px; }
+    .brand-sub { display: none; }
+    .intro { padding-top: 22px; }
     .screens { grid-template-columns: 1fr; }
     .sms { height: 480px; }
 }
