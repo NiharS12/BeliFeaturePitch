@@ -48,6 +48,14 @@ function CameraIcon() {
     );
 }
 
+function BubbleIcon() {
+    return (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 3.5c-5 0-9 3.3-9 7.4 0 2.3 1.3 4.4 3.3 5.8-.2 1.3-.9 2.6-1.8 3.5 2 .1 3.8-.6 5-1.7.8.2 1.6.3 2.5.3 5 0 9-3.3 9-7.4S17 3.5 12 3.5z" />
+        </svg>
+    );
+}
+
 function SendIcon() {
     return (
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -168,11 +176,26 @@ export function App() {
 
     return (
         <div className="page">
+            <nav className="topbar">
+                <span className="brand">
+                    <span className="mark" aria-hidden="true">
+                        <BubbleIcon />
+                    </span>
+                    <span className="brand-name">Text-in</span>
+                    <span className="brand-sub">a concept for Beli</span>
+                </span>
+                <span className="nav-links">
+                    <a href={REPO + '/blob/main/pitch/one-pager.md'}>One-pager</a>
+                    <a href={REPO + '/blob/main/pitch/spec.md'}>Spec</a>
+                    <a href={REPO}>Code</a>
+                </span>
+            </nav>
+
             <header className="intro">
-                <h1>Logging a Beli visit by text</h1>
+                <h1>Log a Beli visit by text</h1>
                 <p>
-                    A working concept by Nihar Shankar. Text the place and what you thought, the way you'd text a friend after dinner. It finds the
-                    restaurant, drafts the entry, and asks a comparison or two to rank it. Try it below; nothing here touches a real Beli account.
+                    Text a restaurant and a few words about it. It finds the place, saves a draft, then asks one or two this-or-that questions to put
+                    it on your list. Tap an example or type your own. It doesn't connect to a real Beli account.
                 </p>
             </header>
 
@@ -181,7 +204,7 @@ export function App() {
                     <div className="sms-bar">
                         <div className="contact-dot" aria-hidden="true" />
                         <div>
-                            <div className="contact">Text-in (demo)</div>
+                            <div className="contact">Text-in</div>
                             <div className="sub">Text Message · SMS</div>
                         </div>
                     </div>
@@ -219,7 +242,7 @@ export function App() {
 
                     {chips.length > 0 && (
                         <div className={'chips' + (stage.kind === 'idle' ? ' suggestions' : '')}>
-                            {stage.kind === 'idle' && <span className="chips-label">Try</span>}
+                            {stage.kind === 'idle' && <span className="chips-label">Examples</span>}
                             {chips.map((c) => (
                                 <button key={c.label} className="chip" onClick={() => (stage.kind === 'idle' ? send(c.label) : tap(c))}>
                                     {c.label}
@@ -293,26 +316,48 @@ export function App() {
                 </section>
             </main>
 
-            <section className="how">
-                <h2>How it works</h2>
-                <p>
-                    The place lookup checks a short built-in list first, then OpenStreetMap. Beli would use its own place data. Ranking works the way
-                    Beli's does: pick how you felt, then answer this-or-that questions until the visit finds its spot. Even with 1,000 places that's
-                    about ten questions. The scores here are my approximation; Beli's formula isn't public.
-                </p>
-                <p>
-                    The same conversation code also runs a real SMS version, switched off until the number is registered with carriers. The{' '}
-                    <a href={REPO}>code</a>, <a href={REPO + '/blob/main/pitch/one-pager.md'}>one-pager</a> and{' '}
-                    <a href={REPO + '/blob/main/pitch/spec.md'}>spec</a> are on GitHub.
-                </p>
+            <section className="screen notes" aria-label="Notes on the demo">
+                <div className="list-bar">
+                    <h2>Notes</h2>
+                </div>
+                <ol className="rows">
+                    <li className="row">
+                        <span className="rank">1</span>
+                        <span className="info">
+                            <span className="name">Finding the place</span>
+                            <span className="note">
+                                It checks a dozen well-known spots, then OpenStreetMap. A real version would use Beli's own place data.
+                            </span>
+                        </span>
+                    </li>
+                    <li className="row">
+                        <span className="rank">2</span>
+                        <span className="info">
+                            <span className="name">Ranking</span>
+                            <span className="note">
+                                The same comparison step as the app. Placing a visit on a list of 1,000 takes about ten questions. The scores are my
+                                guess at Beli's scale, since the formula isn't public.
+                            </span>
+                        </span>
+                    </li>
+                    <li className="row">
+                        <span className="rank">3</span>
+                        <span className="info">
+                            <span className="name">Real texting</span>
+                            <span className="note">
+                                An SMS version runs the same code. It stays off until a number is registered with US carriers.
+                            </span>
+                        </span>
+                    </li>
+                </ol>
             </section>
 
             <footer className="foot">
-                Independent concept, not affiliated with or endorsed by Beli.
+                <span>Nihar Shankar, December 2026. Not affiliated with Beli.</span>
                 {LIVE_SEARCH && (
-                    <>
-                        {' '}Place data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.
-                    </>
+                    <span>
+                        Place data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>
+                    </span>
                 )}
             </footer>
         </div>
